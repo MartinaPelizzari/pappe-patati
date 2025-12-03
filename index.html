@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pappe Patati</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#ffffff">
+    
+    <!-- ICONE -->
+    <!-- Ricordati di convertire il file svg in png e chiamarlo icon-leaf-pink.png -->
+    <link rel="icon" type="image/png" href="icon-leaf-pink.png">
+    <link rel="apple-touch-icon" href="icon-leaf-pink.png">
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#fdf2f8', 100: '#fce7f3', 200: '#fbcfe8', 300: '#f9a8d4',
+                            400: '#f472b6', 500: '#ec4899', 600: '#db2777', 700: '#be185d',
+                            800: '#9d174d', 900: '#831843',
+                        },
+                        surface: { ground: '#FAFAFA', card: '#FFFFFF' }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Outfit', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #FAFAFA; -webkit-tap-highlight-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .glass { background: rgba(255, 255, 255, 0.98); border-bottom: 1px solid rgba(0,0,0,0.05); }
+        .glass-nav { background: rgba(255, 255, 255, 0.98); border-top: 1px solid rgba(0,0,0,0.05); }
+        .overscroll-none { overscroll-behavior: none; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- DATABASE LOCALE ---
+        const DB = {
+            get: (key) => {
+                try {
+                    const item = localStorage.getItem(key);
+                    const defaultVal = (key === 'recipes' || key === 'shopping_extras') ? [] : {};
+                    return item ? JSON.parse(item) : defaultVal;
+                } catch (e) { return (key === 'recipes' || key === 'shopping_extras') ? [] : {}; }
+            },
+            set: (key, data) => {
+                localStorage.setItem(key, JSON.stringify(data));
+                window.dispatchEvent(new CustomEvent('db-' + key));
+            }
+        };
+
+        const useDB = (key, initialValue) => {
+            const [data, setData] = React.useState(() => DB.get(key) || initialValue);
+            React.useEffect(() => {
+                const handler = () => setData(DB.get(key));
+                window.addEventListener('db-' + key, handler);
+                return () => window.removeEventListener('db-' + key, handler);
+            }, [key]);
+            const update = (newData) => DB.set(key, newData);
+            return [data, update];
+        };
+
+        // --- UTILS & ICONS ---
+        const loadIcons = () => { setTimeout(() => lucide.createIcons(), 50); };
+        
+        const getWeekId = (date) => {
+            const d = new Date(date || new Date());
+            d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay()||7));
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+            return `${d.getUTCFullYear()}-W${Math.ceil((((d - yearStart) / 86400000) + 1)/7)}`;
+        };
+
+        const getWeekRangeString = (date) => {
+            const d = new Date(date);
+            const day = d.getDay();
+            const diff = d.getDate() - day + (day === 0 ? -6 : 1); 
+            const monday = new Date(d.setDate(diff));
+            const sunday = new Date(new Date(monday).setDate(monday.getDate() + 6));
+            const options = { day: 'numeric', month: 'short' };
+            return `${monday.toLocaleDateString('it-IT', options)} - ${sunday.toLocaleDateString('it-IT', options)}`;
+        };
+        
+        const getCategoryEmoji = (cat) => {
+            if(cat === 'Colazione') return '🥐';
+            if(cat === 'Pranzo') return '🥗';
+            if(cat === 'Cena') return '🥘';
+            return '🍎';
+        };
+
+        const FOOD_EMOJIS = ["🥐","🥯","🥞","🍳","🥓","🥣","🥪","🌮","🌯","🥗","🥘","🍝","🍜","🍲","🍛","🍣","🍱","🍤","🍕","🍔","🍟","🌭","🥩","🍗","🍖","🐟","🍎","🍐","🍊","🍋","🍌","🍉","🍇","🍓","🫐","🍈","🍒","🍑","🥭","🍍","🥥","🥝","🍅","🥑","🍆","🥔","🥕","🌽","🌶️","🥒","🥦","🍄","🥜","🌰","🍞","🧀","🥚","🧈","🥞","🧇","🧀","🍨","🍧","🍦","🍩","🍪","🎂","🍰","🧁","🥧","🍫","🍬","🍭","🍮","🍯","☕","🫖","🍵","🥛","🧃","🥤","🧋","🍺","🍷","🍹"];
+
+        // --- SEEDING ---
+        const seedData = () => {
+            let recipes = DB.get('recipes');
+            if (!Array.isArray(recipes) || recipes.length === 0) {
+                recipes = [
+                    { id: '1', title: 'Pasta Pomodoro', category: 'Pranzo', time: 'media', emoji:'🍝', ingredients: [{name:'Pasta', qtyD:80, qtyF:80, unit:'gr'}, {name:'Salsa', qtyD:100, qtyF:100, unit:'ml'}], procedure: 'Cuocere la pasta.' },
+                    { id: '2', title: 'Yogurt e Frutta', category: 'Colazione', time: 'breve', emoji:'🥣', ingredients: [{name:'Yogurt', qtyD:1, qtyF:1, unit:'pz'}], procedure: 'Mischiare tutto.' }
+                ];
+                DB.set('recipes', recipes);
+            }
+            
+            // FIX DB UNITS & MIGRATION
+            let needsUpdate = false;
+            const updatedRecipes = recipes.map(r => {
+                if (!r.ingredients) return r;
+                const newIngs = r.ingredients.map(ing => {
+                    let unit = (ing.unit || '').toLowerCase().trim();
+                    if (['fetta', 'fette', 'g'].includes(unit)) {
+                        unit = unit === 'g' ? 'gr' : 'pz'; 
+                        if ((ing.name || '').toLowerCase().includes('pane')) unit = 'gr';
+                    }
+                    let newIng = { ...ing, unit };
+                    if (ing.qtyM !== undefined) { newIng.qtyD = ing.qtyM; delete newIng.qtyM; }
+                    if (ing.qtyC !== undefined) { newIng.qtyF = ing.qtyC; delete newIng.qtyC; }
+                    return newIng;
+                });
+                if (JSON.stringify(newIngs) !== JSON.stringify(r.ingredients)) { needsUpdate = true; return { ...r, ingredients: newIngs }; }
+                return r;
+            });
+            if (needsUpdate) DB.set('recipes', updatedRecipes);
+        };
+
+        // --- COMPONENTS ---
+        const NavBtn = ({ icon, label, active, onClick }) => (
+            <button onClick={onClick} className={`flex flex-col items-center w-16 ${active ? 'text-brand-600' : 'text-slate-400 hover:text-slate-600'}`}>
+                <div className={`p-1.5 rounded-xl transition-all ${active ? 'bg-brand-50 -translate-y-1' : ''}`}>
+                    <i data-lucide={icon} className="w-6 h-6"></i>
+                </div>
+                <span className="text-[10px] font-bold mt-1">{label}</span>
+            </button>
+        );
+
+        const NutritionSlot = ({ label, value, onSave }) => {
+            const [isEditing, setIsEditing] = React.useState(false);
+            const [temp, setTemp] = React.useState(value || '');
+            React.useEffect(() => { setTemp(value||'') }, [value]);
+            React.useEffect(() => loadIcons(), [isEditing]);
+
+            const renderSmart = () => {
+                if(!value) return <span className="text-slate-300 italic text-sm">Tocca la matita...</span>;
+                const groups = value.split(/\n\s*\n/);
+                return (
+                    <div className="space-y-4 mt-2">
+                        {groups.map((g, gi) => (
+                            <div key={gi} className="relative">
+                                {gi > 0 && <div className="text-center text-xs font-bold text-brand-400 my-1">+</div>}
+                                <div className="bg-brand-50 rounded-xl border border-brand-100 overflow-hidden">
+                                    {g.split('\n').filter(l=>l.trim()).map((line, li) => (
+                                        <div key={li} className={`p-3 text-sm text-slate-700 ${li>0?'border-t border-brand-200':''}`}>
+                                            {li > 0 && <span className="text-[10px] font-bold text-brand-400 mr-1">OPPURE</span>}
+                                            {line}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                );
+            };
+
+            return (
+                <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 mb-3">
+                    <div className="flex justify-between items-center mb-2">
+                        <h4 className="font-bold text-brand-700 text-xs uppercase flex items-center gap-2"><div className={`w-2 h-2 rounded-full ${value?'bg-brand-500':'bg-slate-200'}`}></div> {label}</h4>
+                        {!isEditing && <button onClick={()=>setIsEditing(true)} className="text-brand-400"><i data-lucide="pencil" className="w-4 h-4"></i></button>}
+                    </div>
+                    {isEditing ? (
+                        <div>
+                            <textarea className="w-full p-3 bg-slate-50 rounded-xl text-sm border-none resize-none h-32 focus:ring-2 focus:ring-brand-400" value={temp} onChange={e=>setTemp(e.target.value)} autoFocus placeholder="Es:&#10;Latte&#10;Pane&#10;&#10;Frutta" />
+                            <div className="flex justify-end gap-2 mt-2">
+                                <button onClick={()=>setIsEditing(false)} className="p-2 text-slate-400"><i data-lucide="x" className="w-4 h-4"></i></button>
+                                <button onClick={()=>{onSave(temp); setIsEditing(false)}} className="px-4 py-1 bg-brand-500 text-white rounded-lg text-sm font-bold">Salva</button>
+                            </div>
+                        </div>
+                    ) : ( <div>{renderSmart()}</div> )}
+                </div>
+            )
+        };
+
+        const RecipeDetailView = ({ recipe, onClose, onEdit, onDelete }) => {
+            const [portionMode, setPortionMode] = React.useState('both');
+            const headerRef = React.useRef(null);
+            const emojiRef = React.useRef(null);
+            const scrollContainerRef = React.useRef(null);
+
+            React.useEffect(() => loadIcons(), [recipe]);
+
+            React.useLayoutEffect(() => {
+                const originalStyle = window.getComputedStyle(document.body).overflow;
+                document.body.style.overflow = 'hidden';
+                document.body.style.position = 'fixed';
+                document.body.style.width = '100%';
+                if(scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+                return () => { 
+                    document.body.style.overflow = originalStyle; 
+                    document.body.style.position = '';
+                    document.body.style.width = '';
+                };
+            }, []);
+
+            const getIngredientQty = (ing) => {
+                const d = parseFloat(ing.qtyD || 0); 
+                const f = parseFloat(ing.qtyF || 0);
+                if (portionMode === 'Diana') return d;
+                if (portionMode === 'Francesco') return f;
+                return d + f;
+            };
+
+            const handleScroll = (e) => {
+                const top = e.currentTarget.scrollTop;
+                const max = 256; const min = 100;
+                const h = Math.max(min, max - top);
+                const scale = (h - min) / (max - min);
+                if(headerRef.current) headerRef.current.style.height = `${h}px`;
+                if(emojiRef.current) {
+                    const s = 0.5 + (0.5 * scale);
+                    emojiRef.current.style.transform = `scale(${s})`;
+                    emojiRef.current.style.opacity = Math.max(0.5, scale);
+                }
+            };
+
+            return (
+                <div className="fixed inset-0 z-[60] flex justify-center pointer-events-none">
+                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto" onClick={onClose} onTouchMove={(e) => e.preventDefault()}></div>
+                    <div className="w-full max-w-md h-[100dvh] bg-white flex flex-col relative pointer-events-auto animate-fade-in overflow-hidden shadow-2xl">
+                        <div ref={headerRef} className="absolute top-0 left-0 w-full bg-brand-50 flex items-center justify-center overflow-hidden z-20 origin-top shadow-sm transition-none" style={{ height: '256px' }}>
+                            <div ref={emojiRef} className="transition-none leading-none origin-center" style={{ fontSize: '8rem', transform: 'scale(1)' }}>{recipe.emoji || getCategoryEmoji(recipe.category)}</div>
+                            <button onClick={onClose} className="absolute top-6 left-6 p-3 bg-white/50 backdrop-blur-md rounded-full hover:bg-white transition-colors z-30"><i data-lucide="chevron-left" className="w-6 h-6 text-slate-800"></i></button>
+                            <div className="absolute top-6 right-6 flex gap-2 z-30">
+                                    <button onClick={onEdit} className="p-3 bg-white/50 backdrop-blur-md rounded-full hover:bg-white text-brand-700 transition-colors"><i data-lucide="pencil" className="w-6 h-6"></i></button>
+                                    <button onClick={onDelete} className="p-3 bg-white/50 backdrop-blur-md rounded-full hover:bg-red-50 text-red-500 transition-colors"><i data-lucide="trash-2" className="w-6 h-6"></i></button>
+                            </div>
+                        </div>
+                        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto bg-white relative z-10 overscroll-none" onScroll={handleScroll}>
+                            <div style={{ height: '256px' }}></div> 
+                            <div className="px-6 py-8 min-h-[calc(100vh-256px)] bg-white rounded-t-[40px] -mt-8 relative z-20 pb-48">
+                                <span className="inline-block mt-4 px-3 py-1 bg-brand-100 text-brand-700 text-xs font-bold uppercase tracking-wider rounded-full mb-3">{recipe.category}</span>
+                                <h1 className="font-display font-extrabold text-3xl text-slate-900 mb-6 leading-tight">{recipe.title}</h1>
+                                <div className="grid grid-cols-2 gap-4 mb-8">
+                                    <div className="bg-slate-50 p-4 rounded-2xl"><span className="block text-xs text-slate-400 font-bold uppercase mb-1">Tempo</span><span className="font-display font-bold text-slate-800 capitalize">{recipe.time}</span></div>
+                                    <div className="bg-slate-50 p-4 rounded-2xl"><span className="block text-xs text-slate-400 font-bold uppercase mb-1">Porzioni</span><span className="font-display font-bold text-slate-800">2 Persone</span></div>
+                                </div>
+                                <div className="flex items-center justify-between mb-4">
+                                    <h3 className="font-display font-bold text-xl text-slate-800 flex items-center gap-2"><i data-lucide="shopping-cart" className="w-5 h-5 text-brand-500"></i> Ingredienti</h3>
+                                    <div className="flex bg-slate-100 p-1 rounded-lg">
+                                        {['both', 'Diana', 'Francesco'].map(mode => (<button key={mode} onClick={() => setPortionMode(mode)} className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${portionMode === mode ? 'bg-white shadow text-brand-600' : 'text-slate-400 hover:text-slate-600'}`}>{mode === 'both' ? 'Tutte' : mode}</button>))}
+                                    </div>
+                                </div>
+                                <ul className="space-y-3 mb-8">
+                                    {recipe.ingredients.map((i,x) => (
+                                        <li key={x} className="flex justify-between items-center p-3 border border-slate-100 rounded-xl"><span className="font-medium text-slate-700">{i.name}</span><span className="font-mono text-brand-600 bg-brand-50 px-2 py-1 rounded-lg text-sm">{getIngredientQty(i)} {i.unit || 'gr'}</span></li>
+                                    ))}
+                                </ul>
+                                <h3 className="font-display font-bold text-xl text-slate-800 mb-4">Procedimento</h3>
+                                <p className="text-slate-600 leading-loose bg-slate-50 p-6 rounded-2xl border border-slate-100 whitespace-pre-wrap">{recipe.procedure}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- SCREENS ---
+        const Planner = ({ onEditRequest }) => {
+            const [plan, updatePlan] = useDB('plans', {});
+            const [recipes] = useDB('recipes', []);
+            const [curr, setCurr] = React.useState(new Date());
+            const [selDay, setSelDay] = React.useState(0);
+            const [selectorOpen, setSelectorOpen] = React.useState(null);
+            const [viewRecipe, setViewRecipe] = React.useState(null);
+
+            React.useEffect(()=>loadIcons(), [plan, selDay, selectorOpen]);
+
+            const weekId = getWeekId(curr);
+            const currentWeek = plan[weekId] || {};
+            const days = ["Lun","Mar","Mer","Gio","Ven","Sab","Dom"];
+            const slots = ["Colazione","Spuntino 1","Pranzo","Spuntino 2","Cena"];
+
+            const setSlot = (slot, recipeId) => {
+                const newDay = { ...(currentWeek[selDay]||{}), [slot]: { id: recipeId } };
+                updatePlan({ ...plan, [weekId]: { ...currentWeek, [selDay]: newDay } });
+                setSelectorOpen(null);
+            };
+            
+            const clearSlot = (slot) => {
+                const newDay = { ...(currentWeek[selDay]||{}) };
+                delete newDay[slot];
+                updatePlan({ ...plan, [weekId]: { ...currentWeek, [selDay]: newDay } });
+            };
+
+            const randomSlot = (slot) => {
+                const cat = slot.includes('Spuntino') ? 'Spuntino' : slot;
+                const pool = recipes.filter(r => r.category === cat);
+                if(pool.length) setSlot(slot, pool[Math.floor(Math.random()*pool.length)].id);
+            };
+
+            const fullRandom = () => {
+                if(!recipes.length) return alert("Aggiungi prima delle ricette!");
+                const newWeek = {};
+                days.forEach((_, dIdx) => {
+                    newWeek[dIdx] = {};
+                    slots.forEach(s => {
+                        const cat = s.includes('Spuntino') ? 'Spuntino' : s;
+                        const pool = recipes.filter(r => r.category === cat);
+                        if(pool.length) newWeek[dIdx][s] = { id: pool[Math.floor(Math.random()*pool.length)].id };
+                    });
+                });
+                updatePlan({ ...plan, [weekId]: newWeek });
+            };
+
+            const getRecipe = (slot) => {
+                const item = currentWeek[selDay]?.[slot];
+                if(!item) return null;
+                return recipes.find(r => r.id === item.id);
+            };
+
+            return (
+                <div className="space-y-4 pb-24 animate-fade-in">
+                     <div className="flex justify-between bg-white p-4 rounded-2xl shadow-sm">
+                        <button onClick={()=>setCurr(new Date(curr.setDate(curr.getDate()-7)))}><i data-lucide="chevron-left"></i></button>
+                        <span className="font-bold text-brand-700">{getWeekRangeString(curr)}</span>
+                        <button onClick={()=>setCurr(new Date(curr.setDate(curr.getDate()+7)))}><i data-lucide="chevron-right"></i></button>
+                    </div>
+                    <div className="flex gap-3 overflow-x-auto no-scrollbar px-1">
+                        {days.map((d,i) => (
+                            <button key={i} onClick={()=>setSelDay(i)} className={`min-w-[3.5rem] h-14 rounded-xl flex flex-col items-center justify-center font-bold text-sm transition-all ${selDay===i ? 'bg-brand-500 text-white shadow-md' : 'bg-white text-slate-400'}`}><span>{d}</span></button>
+                        ))}
+                    </div>
+                    <button onClick={fullRandom} className="w-full py-3 bg-slate-800 text-white rounded-xl font-bold flex justify-center gap-2 shadow-lg active:scale-95 transition-transform"><i data-lucide="rotate-cw"></i> Genera Menu</button>
+                    <div className="space-y-3">
+                        {slots.map(s => {
+                            const recipe = getRecipe(s);
+                            return (
+                                <div key={s} className="bg-white p-4 rounded-2xl shadow-sm group active:scale-98 transition-transform" onClick={()=>{if(recipe) setViewRecipe(recipe)}}>
+                                    <div className="flex justify-between mb-2">
+                                        <span className="text-xs font-bold text-brand-500 uppercase tracking-wider">{s}</span>
+                                        <div className="flex gap-2">
+                                            <button onClick={(e)=>{e.stopPropagation(); setSelectorOpen(s)}} className="p-1.5 bg-slate-100 rounded-full"><i data-lucide="search" className="w-4 h-4"></i></button>
+                                            <button onClick={(e)=>{e.stopPropagation(); randomSlot(s)}} className="p-1.5 bg-brand-100 rounded-full text-brand-600"><i data-lucide="rotate-cw" className="w-4 h-4"></i></button>
+                                            {recipe && <button onClick={(e)=>{e.stopPropagation(); clearSlot(s)}} className="p-1.5 bg-red-50 rounded-full text-red-500"><i data-lucide="trash-2" className="w-4 h-4"></i></button>}
+                                        </div>
+                                    </div>
+                                    {recipe ? (
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-4xl">{recipe.emoji || getCategoryEmoji(recipe.category)}</span>
+                                            <div><h3 className="font-bold leading-tight text-slate-800">{recipe.title}</h3><span className="text-xs text-slate-400">{recipe.time}</span></div>
+                                        </div>
+                                    ) : <div className="text-slate-300 text-sm italic py-2">Vuoto</div>}
+                                </div>
+                            )
+                        })}
+                    </div>
+                    {selectorOpen && <RecipeSelector isOpen={true} onClose={()=>setSelectorOpen(null)} category={selectorOpen.includes('Spuntino')?'Spuntino':selectorOpen} recipes={recipes} onSelect={(r)=>{
+                        const newDay = { ...(currentWeek[selDay]||{}), [selectorOpen]: { id: r.id } };
+                        updatePlan({ ...plan, [weekId]: { ...currentWeek, [selDay]: newDay } });
+                        setSelectorOpen(null);
+                    }} />}
+                    {viewRecipe && <RecipeDetailView key={viewRecipe.id} recipe={viewRecipe} onClose={()=>setViewRecipe(null)} onEdit={()=>onEditRequest(viewRecipe)} onDelete={()=>{ 
+                         /* Delete logic */
+                    }} />}
+                </div>
+            );
+        };
+
+        const RecipeSelector = ({ isOpen, onClose, category, onSelect, recipes }) => {
+            if(!isOpen) return null;
+            const [q, setQ] = React.useState("");
+            const [filterTime, setFilterTime] = React.useState('Tutte');
+            const [showFilters, setShowFilters] = React.useState(false);
+            const listRef = React.useRef(null);
+            
+            const filtered = recipes.filter(r => {
+                let matchCat = false;
+                if (category === 'Pranzo' || category === 'Cena') {
+                    matchCat = r.category === 'Pranzo' || r.category === 'Cena';
+                } else {
+                    matchCat = r.category === category;
+                }
+                const matchTime = filterTime === 'Tutte' || r.time === filterTime;
+                const lowerQ = q.toLowerCase();
+                const matchSearch = r.title.toLowerCase().includes(lowerQ) || (r.ingredients && r.ingredients.some(i => i.name.toLowerCase().includes(lowerQ)));
+                return matchCat && matchTime && matchSearch;
+            });
+
+            React.useEffect(() => loadIcons(), [filtered, isOpen, showFilters]);
+            React.useLayoutEffect(() => {
+                const originalStyle = window.getComputedStyle(document.body).overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = originalStyle; };
+            }, []);
+
+            const titleText = (category === 'Pranzo' || category === 'Cena') ? "Scegli Pranzo/Cena" : `Scegli ${category}`;
+
+            return (
+                <div className="fixed inset-0 z-[60] flex justify-center items-end sm:items-center pointer-events-none">
+                    <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm pointer-events-auto" onClick={onClose}></div>
+                    <div className="w-full max-w-md bg-white h-[85vh] rounded-t-[32px] sm:rounded-3xl shadow-2xl z-50 pointer-events-auto flex flex-col animate-fadeIn overflow-hidden">
+                        <div className="p-6 border-b border-slate-100 flex justify-between items-center">
+                            <h3 className="font-display font-bold text-xl text-slate-800">{titleText}</h3>
+                            <button onClick={onClose} className="p-2 bg-slate-100 rounded-full"><i data-lucide="x" className="w-5 h-5 text-slate-600"></i></button>
+                        </div>
+                        <div className="px-6 py-4 bg-slate-50 space-y-3">
+                            <div className="flex gap-2">
+                                <div className="relative flex-1"><i data-lucide="search" className="absolute left-3 top-3.5 w-5 h-5 text-slate-400"></i><input className="w-full pl-10 pr-4 py-3 rounded-xl border-none shadow-sm focus:ring-2 focus:ring-brand-500" placeholder="Cerca..." value={q} onChange={e=>setQ(e.target.value)} /></div>
+                                <button onClick={() => setShowFilters(!showFilters)} className={`p-3 rounded-xl transition-all ${showFilters ? 'bg-brand-500 text-white shadow-md' : 'bg-white text-slate-400 shadow-sm'}`}><i data-lucide="sliders-horizontal" className="w-5 h-5"></i></button>
+                            </div>
+                             {showFilters && (<div className="flex gap-2 animate-fade-in">{['Tutte', 'breve', 'media', 'lunga'].map(t => (<button key={t} onClick={() => setFilterTime(t)} className={`flex-1 py-2 rounded-lg text-xs font-bold capitalize transition-all ${filterTime === t ? 'bg-brand-500 text-white shadow-md' : 'bg-white text-slate-500 border border-slate-200'}`}>{t}</button>))}</div>)}
+                        </div>
+                        <div ref={listRef} className="flex-1 overflow-y-auto p-4 space-y-2 overscroll-none">
+                            {filtered.length === 0 ? <div className="text-center text-slate-400 mt-10">Nessuna ricetta trovata.</div> : filtered.map(r => (
+                                <button key={r.id} onClick={()=>onSelect(r)} className="w-full text-left p-3 border rounded-xl flex items-center gap-3 hover:bg-brand-50 active:scale-95 transition-all">
+                                    <span className="text-3xl">{r.emoji || getCategoryEmoji(r.category)}</span>
+                                    <div><span className="font-bold text-sm text-slate-700 block">{r.title}</span><span className="text-xs text-slate-400">{r.time}</span></div>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const RecipeBook = ({ onEditRequest }) => {
+            const [recipes, updateRecipes] = useDB('recipes', []);
+            const [q, setQ] = React.useState('');
+            const [filter, setFilter] = React.useState('Tutte');
+            const [filterTime, setFilterTime] = React.useState('Tutte');
+            const [showFilters, setShowFilters] = React.useState(false);
+            const [sel, setSel] = React.useState(null);
+
+            React.useEffect(()=>loadIcons(), [recipes, sel, filter, filterTime, showFilters]);
+
+            const filtered = recipes.filter(r => {
+                const matchCat = filter==='Tutte' || r.category===filter;
+                const matchTime = filterTime === 'Tutte' || r.time === filterTime;
+                const lowerQ = q.toLowerCase();
+                const matchSearch = r.title.toLowerCase().includes(lowerQ) || (r.ingredients && r.ingredients.some(i=>i.name.toLowerCase().includes(lowerQ)));
+                return matchCat && matchTime && matchSearch;
+            });
+
+            const handleDelete = (id) => {
+                if(confirm("Eliminare?")) { updateRecipes(recipes.filter(r=>r.id!==id)); setSel(null); }
+            };
+
+            return (
+                <div className="pb-24 animate-fade-in">
+                    <div className="sticky top-0 bg-surface-ground z-10 py-2 space-y-3 mb-4">
+                        <div className="flex gap-2 px-1">
+                            <div className="relative flex-1"><i data-lucide="search" className="absolute left-4 top-3.5 text-slate-400 w-5 h-5"></i><input className="w-full pl-12 pr-4 py-3 bg-white rounded-2xl shadow-soft border-none focus:ring-2 focus:ring-brand-400" placeholder="Cerca..." value={q} onChange={e=>setQ(e.target.value)} /></div>
+                            <button onClick={()=>setShowFilters(!showFilters)} className={`p-3 rounded-2xl transition-all ${showFilters ? 'bg-brand-500 text-white shadow-md' : 'bg-white text-slate-400 shadow-soft'}`}><i data-lucide="sliders-horizontal" className="w-6 h-6"></i></button>
+                        </div>
+                        {showFilters && (
+                            <div className="space-y-3 animate-fade-in px-1">
+                                <div className="flex gap-2">
+                                    {['Tutte', 'breve', 'media', 'lunga'].map(t => (<button key={t} onClick={() => setFilterTime(t)} className={`flex-1 py-2 rounded-xl text-xs font-bold capitalize transition-all ${filterTime === t ? 'bg-brand-500 text-white shadow-md' : 'bg-white text-slate-500 border border-slate-200'}`}><div className="flex items-center justify-center gap-1"><i data-lucide="clock" className="w-3 h-3"></i>{t}</div></button>))}
+                                </div>
+                                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 pt-1">
+                                    {['Tutte','Colazione','Pranzo','Cena','Spuntino'].map(f => (<button key={f} onClick={()=>setFilter(f)} className={`px-5 py-2.5 rounded-full text-sm font-bold whitespace-nowrap transition-all ${filter===f ? 'bg-brand-600 text-white shadow-glow' : 'bg-white text-slate-500 shadow-sm'}`}>{f}</button>))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    <div className="grid grid-cols-1 gap-4">
+                        {filtered.map(r => (
+                            <div key={r.id} onClick={()=>setSel(r)} className="bg-white p-4 rounded-2xl shadow-sm flex items-center gap-4 active:scale-[0.98] transition-transform">
+                                <div className="text-4xl">{r.emoji || getCategoryEmoji(r.category)}</div>
+                                <div className="flex-1"><h3 className="font-bold text-slate-800">{r.title}</h3><div className="flex gap-2 text-xs text-slate-400 mt-1"><span>{r.category}</span> • <span>{r.time}</span></div></div>
+                                <button onClick={(e)=>{e.stopPropagation(); onEditRequest(r)}} className="text-brand-400 p-2"><i data-lucide="pencil"></i></button>
+                                <button onClick={(e)=>{e.stopPropagation(); handleDelete(r.id)}} className="text-red-300 p-2"><i data-lucide="trash-2"></i></button>
+                            </div>
+                        ))}
+                    </div>
+                    {sel && <RecipeDetailView key={sel.id} recipe={sel} onClose={()=>setSel(null)} onEdit={()=>{setSel(null); onEditRequest(sel)}} onDelete={()=>handleDelete(sel.id)} />}
+                </div>
+            );
+        };
+
+        const AddRecipe = ({ onSave, editData }) => {
+            const [recipes, updateRecipes] = useDB('recipes', []);
+            const [form, setForm] = React.useState({ title:'', category:'Colazione', time:'media', procedure:'' });
+            const [ings, setIngs] = React.useState([{name:'', qtyD:'', qtyF:'', unit:'gr'}]);
+            const [selectedEmoji, setSelectedEmoji] = React.useState(null);
+            const [showEmojiPicker, setShowEmojiPicker] = React.useState(false);
+            
+            React.useEffect(()=>{
+                if(editData) {
+                    setForm(editData); setIngs(editData.ingredients); setSelectedEmoji(editData.emoji);
+                } else {
+                    setForm({ title:'', category:'Colazione', time:'media', procedure:'' });
+                    setIngs([{name:'', qtyD:'', qtyF:'', unit:'gr'}]);
+                    setSelectedEmoji(null);
+                }
+                const el = document.getElementById('main-scroll'); if(el) el.scrollTop = 0;
+            }, [editData]);
+
+            React.useEffect(() => loadIcons(), [ings, showEmojiPicker]);
+
+            const handleSave = () => {
+                if(!form.title) return;
+                const newR = { ...form, ingredients: ings, emoji: selectedEmoji, id: editData ? editData.id : Date.now().toString() };
+                if(editData) updateRecipes(recipes.map(r => r.id===newR.id ? newR : r));
+                else updateRecipes([...recipes, newR]);
+                onSave();
+            };
+
+            const updateIng = (i, f, v) => { const n = [...ings]; n[i][f] = v; setIngs(n); };
+            const displayEmoji = selectedEmoji || getCategoryEmoji(form.category);
+
+            return (
+                <div className="pb-24 pt-4 space-y-4 animate-fade-in">
+                    <h2 className="font-display font-extrabold text-2xl text-slate-900">{editData ? 'Modifica' : 'Nuova Ricetta'}</h2>
+                    <div className="bg-white p-6 rounded-3xl shadow-sm flex flex-col items-center">
+                         <button onClick={()=>setShowEmojiPicker(!showEmojiPicker)} className="text-6xl mb-4 bg-brand-50 w-24 h-24 rounded-full flex items-center justify-center relative shadow-inner">
+                             {displayEmoji}
+                             <div className="absolute bottom-0 right-0 bg-white p-1.5 rounded-full shadow"><i data-lucide="pencil" className="w-4 h-4 text-slate-500"></i></div>
+                         </button>
+                         {showEmojiPicker && (
+                             <div className="bg-slate-50 p-4 rounded-2xl grid grid-cols-8 gap-2 animate-fade-in mb-4 w-full">
+                                 {FOOD_EMOJIS.map(e => <button key={e} onClick={()=>{setSelectedEmoji(e); setShowEmojiPicker(false)}} className="text-2xl p-2 hover:bg-brand-50 rounded-lg">{e}</button>)}
+                             </div>
+                         )}
+                        <div className="w-full space-y-3">
+                            <div><label className="text-xs font-bold text-slate-400">TITOLO</label><input className="w-full p-3 bg-slate-50 rounded-xl font-bold border-none focus:ring-2 focus:ring-brand-400" value={form.title} onChange={e=>setForm({...form, title:e.target.value})} /></div>
+                            <div className="flex gap-2">
+                                <div className="flex-1"><label className="text-xs font-bold text-slate-400">CATEGORIA</label><select className="w-full p-3 bg-slate-50 rounded-xl border-none" value={form.category} onChange={e=>setForm({...form, category:e.target.value})}><option>Colazione</option><option>Pranzo</option><option>Cena</option><option>Spuntino</option></select></div>
+                                <div className="flex-1"><label className="text-xs font-bold text-slate-400">TEMPO</label><select className="w-full p-3 bg-slate-50 rounded-xl border-none" value={form.time} onChange={e=>setForm({...form, time:e.target.value})}><option>breve</option><option>media</option><option>lunga</option></select></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="bg-white p-4 rounded-2xl shadow-sm">
+                        <div className="flex justify-between items-center mb-4"><h3 className="font-bold text-lg">Ingredienti</h3><button onClick={()=>setIngs([...ings,{name:'',qtyD:'',qtyF:'',unit:'gr'}])} className="text-brand-500 text-sm font-bold">+ Aggiungi</button></div>
+                        <div className="space-y-4">
+                            {ings.map((ing, i) => (
+                                <div key={i} className="p-3 border border-slate-100 rounded-2xl">
+                                    <input className="w-full mb-2 p-2 bg-transparent border-b font-medium" placeholder="Nome" value={ing.name} onChange={e=>updateIng(i,'name',e.target.value)} />
+                                    <div className="flex gap-2 items-center text-sm">
+                                        <div className="flex items-center bg-slate-50 px-2 rounded border border-slate-100"><span className="text-xs text-slate-400 mr-2">D</span><input type="number" className="w-12 bg-transparent text-center font-mono" value={ing.qtyD} onChange={e=>updateIng(i,'qtyD',e.target.value)} /></div>
+                                        <div className="flex items-center bg-slate-50 px-2 rounded border border-slate-100"><span className="text-xs text-slate-400 mr-2">F</span><input type="number" className="w-12 bg-transparent text-center font-mono" value={ing.qtyF} onChange={e=>updateIng(i,'qtyF',e.target.value)} /></div>
+                                        <select className="bg-transparent font-bold text-brand-600" value={ing.unit} onChange={e=>updateIng(i,'unit',e.target.value)}><option>gr</option><option>ml</option><option>pz</option><option>cucchiai</option><option>q.b.</option></select>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="bg-white p-4 rounded-2xl shadow-sm"><h3 className="font-bold mb-2">Procedimento</h3><textarea className="w-full h-32 p-3 bg-slate-50 rounded-xl resize-none border-none" value={form.procedure} onChange={e=>setForm({...form, procedure:e.target.value})}></textarea></div>
+                    <button onClick={handleSave} className="w-full py-4 bg-brand-600 text-white font-bold rounded-xl shadow-lg active:scale-95 transition-transform">Salva Ricetta</button>
+                </div>
+            );
+        };
+
+        const Nutritionist = () => {
+            const [data, updateData] = useDB('nutrition', { Diana: {}, Francesco: {} });
+            const [p, setP] = React.useState('Diana');
+            const slots = ['Colazione','Spuntino 1','Pranzo','Spuntino 2','Cena'];
+            const handleUpdate = (slot, val) => { updateData({...data, [p]:{...data[p], [slot]:val}}); };
+            return (
+                <div className="pb-24 pt-4 animate-fade-in">
+                    <div className="flex bg-white p-1 rounded-xl shadow-sm mb-4">
+                        {['Diana', 'Francesco'].map(person => (
+                            <button key={person} onClick={()=>setP(person)} className={`flex-1 py-2 rounded-lg font-bold transition-colors ${p===person ? 'bg-brand-500 text-white' : 'text-slate-400'}`}>{person}</button>
+                        ))}
+                    </div>
+                    <div className="space-y-3">
+                        {slots.map(s => ( <NutritionSlot key={`${p}-${s}`} label={s} value={data[p]?.[s]} onSave={(v)=>handleUpdate(s,v)} /> ))}
+                    </div>
+                </div>
+            )
+        };
+
+        const ShoppingList = ({ selectedDays, setSelectedDays, recipes }) => {
+            const [curr, setCurr] = React.useState(new Date());
+            const [plan] = useDB('plans', {});
+            const [extras, updateExtras] = useDB('shopping_extras', []);
+            const [checked, updateChecked] = useDB('shopping_checked', {});
+            const [days, setDays] = React.useState([0,1,2,3,4,5,6]);
+            const [list, setList] = React.useState([]);
+            const [isAdd, setIsAdd] = React.useState(false);
+            const [exName, setExName] = React.useState('');
+            const [exQty, setExQty] = React.useState('');
+            const [exUnit, setExUnit] = React.useState('gr');
+
+            const toggleDay = (idx) => {
+                if(days.includes(idx)) setDays(days.filter(d=>d!==idx));
+                else setDays([...days, idx]);
+            };
+
+            React.useEffect(() => {
+                const weekId = getWeekId(curr);
+                const currentWeek = plan[weekId] || {};
+                const agg = {};
+
+                days.forEach(dIdx => {
+                    if (currentWeek[dIdx]) {
+                        Object.values(currentWeek[dIdx]).forEach(item => {
+                            const r = recipes.find(rec => rec.id === item.id);
+                            if (r && r.ingredients) {
+                                r.ingredients.forEach(i => {
+                                    let name = i.name.trim();
+                                    let unit = (i.unit || 'pz').toLowerCase().trim();
+                                    let qty = (parseFloat(i.qtyD||0) + parseFloat(i.qtyF||0));
+                                    
+                                    if(['fetta','fette'].includes(unit)) unit = 'pz';
+                                    if(unit === 'g') unit = 'gr';
+                                    
+                                    const safeName = name.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+                                    const safeUnit = unit.replace(/[^a-z0-9]/g, '');
+                                    const k = `${safeName}_${safeUnit}`;
+                                    
+                                    if (!agg[k]) agg[k] = { name: i.name, u: unit, q: 0, id: k };
+                                    agg[k].q += qty;
+                                });
+                            }
+                        });
+                    }
+                });
+
+                extras.filter(e => e.weekId === weekId).forEach(e => {
+                    const k = `EXT_${e.name.toLowerCase()}_${e.unit}`;
+                    if (!agg[k]) agg[k] = { name: e.name, u: e.unit, q: 0, id: k, isExtra: true, uid: e.id };
+                    agg[k].q += parseFloat(e.qty);
+                });
+
+                setList(Object.values(agg).sort((a,b) => a.name.localeCompare(b.name)));
+            }, [curr, plan, recipes, extras, days]);
+
+            React.useEffect(() => loadIcons(), [list, isAdd]);
+
+            const toggleCheck = (id) => {
+                const k = `${getWeekId(curr)}_${id}`;
+                updateChecked({ ...checked, [k]: !checked[k] });
+            };
+
+            const addExtra = () => {
+                if(!exName) return;
+                const newEx = { id: Date.now().toString(), weekId: getWeekId(curr), name: exName, qty: exQty||0, unit: exUnit };
+                updateExtras([...extras, newEx]);
+                setExName(''); setExQty('');
+            };
+            const handleDeleteExtra = (id) => updateExtras(extras.filter(e => e.id !== id));
+
+            return (
+                <div className="pb-24 pt-4 animate-fade-in">
+                    <div className="flex justify-between items-center mb-4 bg-white p-3 rounded-xl shadow-sm">
+                        <button onClick={()=>{const d=new Date(curr);d.setDate(d.getDate()-7);setCurr(d)}}><i data-lucide="chevron-left"></i></button>
+                        <span className="font-bold text-slate-600">{getWeekRangeString(curr)}</span>
+                        <button onClick={()=>{const d=new Date(curr);d.setDate(d.getDate()+7);setCurr(d)}}><i data-lucide="chevron-right"></i></button>
+                    </div>
+                    <div className="flex justify-between mb-4 px-2">
+                        {['L','M','M','G','V','S','D'].map((d,i) => (
+                            <button key={i} onClick={()=>{ days.includes(i) ? setDays(days.filter(x=>x!==i)) : setDays([...days,i]) }} 
+                                className={`w-8 h-8 rounded-full text-xs font-bold transition-all ${days.includes(i) ? 'bg-brand-500 text-white scale-110 shadow' : 'bg-white text-slate-300'}`}>
+                                {d}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="bg-white rounded-3xl shadow-soft p-2 min-h-[300px] relative">
+                         {list.length === 0 ? <div className="text-center text-slate-300 mt-20">Carrello vuoto</div> :
+                            list.map(i => (
+                                <div key={i.id} onClick={()=>toggleCheck(i.id)} className="flex items-center p-3 border-b border-slate-50 last:border-0 cursor-pointer">
+                                    <div className={`w-6 h-6 rounded-lg border mr-3 flex items-center justify-center transition-colors ${checked[`${getWeekId(curr)}_${i.id}`] ? 'bg-brand-500 border-brand-500' : 'border-slate-200'}`}>
+                                        {checked[`${getWeekId(curr)}_${i.id}`] && <i data-lucide="check" className="text-white w-4 h-4"></i>}
+                                    </div>
+                                    <span className={`flex-1 font-medium ${checked[`${getWeekId(curr)}_${i.id}`] ? 'line-through text-slate-300' : 'text-slate-700'}`}>{i.name}</span>
+                                    <span className="font-bold text-brand-600 text-xs bg-brand-50 px-2 py-1 rounded-lg">{Math.round(i.q)} {i.u}</span>
+                                    {i.isExtra && <button onClick={(e)=>{e.stopPropagation(); handleDeleteExtra(i.uid)}} className="ml-3 text-slate-300 hover:text-red-400"><i data-lucide="trash-2" className="w-4 h-4"></i></button>}
+                                </div>
+                            ))
+                         }
+                         <button onClick={()=>setIsAdd(true)} className="absolute bottom-4 right-4 bg-brand-600 hover:bg-brand-700 text-white p-4 rounded-full shadow-lg transition-transform active:scale-90"><i data-lucide="plus"></i></button>
+                    </div>
+                    {isAdd && (
+                        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/20 backdrop-blur-sm">
+                            <div className="bg-white w-full max-w-md rounded-t-3xl p-6 animate-slide-up shadow-2xl pb-safe">
+                                <div className="flex justify-between mb-4"><h3 className="font-bold text-lg">Aggiungi</h3><button onClick={()=>setIsAdd(false)}><i data-lucide="x"></i></button></div>
+                                <div className="space-y-3">
+                                    <input className="w-full p-3 bg-slate-50 rounded-xl border-none" placeholder="Prodotto" value={exName} onChange={e=>setExName(e.target.value)} autoFocus />
+                                    <div className="flex gap-2">
+                                        <input type="number" className="flex-1 p-3 bg-slate-50 rounded-xl" placeholder="Qtà" value={exQty} onChange={e=>setExQty(e.target.value)} />
+                                        <select className="flex-1 p-3 bg-slate-50 rounded-xl" value={exUnit} onChange={e=>setExUnit(e.target.value)}><option>gr</option><option>ml</option><option>pz</option><option>cucchiai</option></select>
+                                    </div>
+                                    <button onClick={addExtra} className="w-full py-3 bg-brand-600 text-white font-bold rounded-xl">Aggiungi</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [tab, setTab] = React.useState('planner');
+            const [editData, setEditData] = React.useState(null);
+            const [recipes] = useDB('recipes', []);
+
+            React.useEffect(() => { seedData(); loadIcons(); }, []);
+            React.useEffect(() => loadIcons(), [tab]);
+
+            return (
+                <div className="h-screen flex flex-col bg-surface-ground">
+                    <div className="glass p-4 flex justify-between items-center z-20">
+                        <div className="flex items-center gap-2 text-brand-600 font-bold text-xl">
+                             {/* Icona Foglia nell'header */}
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" className="w-8 h-8 text-brand-600">
+                                <g transform="translate(106, 106) scale(12.5)">
+                                    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                </g>
+                            </svg>
+                            Pappe Patati
+                        </div>
+                    </div>
+                    <div id="main-scroll" className="flex-1 overflow-y-auto px-4 pt-6 pb-32 scroll-smooth">
+                        <div className="max-w-md mx-auto">
+                            {tab === 'planner' && <Planner onEditRequest={(r)=>{setEditData(r); setTab('add')}} />}
+                            {tab === 'recipes' && <RecipeBook onEditRequest={(r)=>{setEditData(r); setTab('add')}} />}
+                            {tab === 'add' && <AddRecipe onSave={()=>{setTab('recipes'); setEditData(null)}} editData={editData} />}
+                            {tab === 'nutrition' && <Nutritionist />}
+                            {tab === 'shopping' && <ShoppingList recipes={recipes} />}
+                        </div>
+                    </div>
+                    <nav className="glass-nav pb-safe fixed bottom-0 w-full z-30">
+                        <div className="flex justify-around items-center p-2 pt-3 pb-6 max-w-md mx-auto">
+                            <NavBtn icon="calendar" label="Planner" active={tab==='planner'} onClick={()=>setTab('planner')} />
+                            <NavBtn icon="book-open" label="Ricettario" active={tab==='recipes'} onClick={()=>setTab('recipes')} />
+                            <button onClick={()=>{setEditData(null); setTab('add')}} className="bg-brand-500 text-white p-4 rounded-full -mt-8 shadow-glow hover:scale-105 transition-transform"><i data-lucide="plus"></i></button>
+                            <NavBtn icon="user" label="Piano" active={tab==='nutrition'} onClick={()=>setTab('nutrition')} />
+                            <NavBtn icon="shopping-cart" label="Spesa" active={tab==='shopping'} onClick={()=>setTab('shopping')} />
+                        </div>
+                    </nav>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+        
+        if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(e=>console.log(e)); }
+    </script>
+</body>
+</html>
